@@ -1,0 +1,48 @@
+name: Nobet
+# borsa-takip'i yaklasik 2 saatte bir baslatir.
+# Bekleme, "iki-saat" ortaminin 120 dakikalik sayacinda gecer; o sirada makine calismaz, dakika harcanmaz.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: nobet
+
+permissions:
+  actions: write
+
+jobs:
+  baslat:
+    runs-on: ubuntu-latest
+    environment: iki-saat
+    timeout-minutes: 15
+    steps:
+      - name: Takibi baslat
+        env:
+          ANAHTAR: ${{ secrets.ZAMANLAYICI }}
+        run: |
+          if [ -z "$ANAHTAR" ]; then echo "::error::ZAMANLAYICI anahtari yok"; exit 1; fi
+          saat=$(TZ=Europe/Istanbul date +%-H)
+          if [ "$saat" -ge 1 ] && [ "$saat" -lt 8 ]; then echo "Gece, atlandi"; exit 0; fi
+          for i in 1 2 3 4 5; do
+            kod=$(curl -s -o cevap.txt -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $ANAHTAR" -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/cengizhanacc/borsa-takip/actions/workflows/takip.yml/dispatches \
+              -d '{"ref":"main","inputs":{"kaynak":"zamanlayici"}}') || kod=000
+            echo "deneme $i: $kod"
+            case "$kod" in
+              2??) exit 0 ;;
+              401|403|404) echo "::error::ZAMANLAYICI anahtari gecersiz ya da suresi dolmus ($kod)"; exit 1 ;;
+            esac
+            sleep $((i * 30))
+          done
+          echo "::warning::GitHub cevap vermedi, siradaki nobette yeniden denenecek"
+
+      - name: Siradaki nobeti kur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run nobet.yml -R "$GITHUB_REPOSITORY" && exit 0
+            sleep $((i * 30))
+          done
+          exit 1
