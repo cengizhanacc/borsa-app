@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Borsa Takip">
+<meta name="theme-color" content="#E8EDF4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0F1828" media="(prefers-color-scheme:dark)">
+<title>Borsa Takip</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-192.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main id="ekran" tabindex="-1"></main>
+<nav id="alt" aria-label="Bölümler" hidden>
+<button data-s="simdi"><svg viewBox="0 0 24 24"><path d="M3 9h5v6H3zM9.5 9h6v6h-6zM17 9h4v6h-4z"/></svg>Şimdi</button>
+<button data-s="donem"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Dönem</button>
+<button data-s="fon"><svg viewBox="0 0 24 24"><path d="M12 3v9l7.5 5A9 9 0 1 1 12 3z"/><path d="M16 3.5A9 9 0 0 1 21 11h-5z"/></svg>Fonlar</button>
+<button data-s="karne"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-7"/></svg>Karne</button>
+<button data-s="ayar"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ayarlar</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
