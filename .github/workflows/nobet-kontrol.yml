@@ -1,0 +1,25 @@
+name: Nobet kontrol
+# Zincir bir ariza yuzunden koptuysa yeniden baslatir. Calisan nobet varsa hicbir sey yapmaz.
+on:
+  schedule:
+    - cron: "41 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Nobet yoksa baslat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAZIR: ${{ secrets.ZAMANLAYICI != '' }}
+        run: |
+          if [ "$HAZIR" != "true" ]; then echo "ZAMANLAYICI anahtari henuz eklenmemis"; exit 0; fi
+          n=$(gh run list -R "$GITHUB_REPOSITORY" -w nobet.yml -L 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+          echo "acik nobet: $n"
+          if [ "$n" -gt 0 ]; then exit 0; fi
+          gh workflow run nobet.yml -R "$GITHUB_REPOSITORY"
