@@ -74,4 +74,7 @@ input{width:100%;font-size:16px;padding:13px;border:1px solid var(--cizgi);borde
 .cip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.cip button{min-height:40px;padding:0 14px;border-radius:20px;background:var(--yok-z);color:var(--soluk);font-weight:600;font-size:15px}.cip button[aria-pressed=true]{background:var(--murekkep);color:var(--zemin)}
 .notlar{padding-left:20px;margin:12px 0}.notlar li{margin:6px 0}
 textarea{width:100%;font:16px/1.6 ui-monospace,Menlo,monospace;padding:13px;border:1px solid var(--cizgi);border-radius:11px;background:var(--kagit);color:inherit;margin-top:6px;resize:vertical}
+.ilgi{display:grid;grid-template-columns:auto 1fr auto auto;gap:9px 10px;align-items:center;margin:14px 0;font-variant-numeric:tabular-nums}.ilgi b:nth-child(4n+3){text-align:right}
+.cubuk{height:12px;border-radius:6px;background:var(--yok-z);overflow:hidden}.cubuk i{display:block;height:100%;background:var(--mavi);border-radius:6px}
+.ilgim{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;margin-top:8px;text-align:left}.ilgim b{margin:0 2px}.ilgim span+span{color:var(--mavi);font-size:14px;white-space:nowrap}
 @media(max-width:350px){.dilim{padding:8px}.dilim b{font-size:19px}}

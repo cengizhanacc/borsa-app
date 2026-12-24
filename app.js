@@ -77,13 +77,29 @@ function basIndeks(gun, yil) {
 }
 function getiri(gun, dizi, yil) { const i = basIndeks(gun, yil); return i < 0 || dizi[i] == null ? null : (sonDeger(dizi)[0] / dizi[i] - 1) * 100; }
 function aylik(gun, dizi) { const m = {}; gun.forEach((g, i) => { if (dizi[i] != null) m[g.slice(0, 7)] = dizi[i]; }); return m; }
-function uyum(gun, a, b, ay = 36) {
-  const x = aylik(gun, a), z = aylik(gun, b), k = Object.keys(x).filter(q => z[q] != null).slice(-ay - 1), p = [], r = [];
-  for (let i = 1; i < k.length; i++) { p.push(Math.log(x[k[i]] / x[k[i - 1]])); r.push(Math.log(z[k[i]] / z[k[i - 1]])); }
-  if (p.length < 12) return null;
-  const o = v => v.reduce((s, q) => s + q, 0) / v.length, mp = o(p), mr = o(r); let c = 0, u = 0, w = 0;
-  p.forEach((q, i) => { c += (q - mp) * (r[i] - mr); u += (q - mp) ** 2; w += (r[i] - mr) ** 2; });
-  return c / Math.sqrt(u * w);
+/* aylık değişimler: [ay] -> log getiri */
+function degisimler(gun, dizi) {
+  const m = aylik(gun, dizi), k = Object.keys(m), c = {};
+  for (let i = 1; i < k.length; i++) c[k[i]] = Math.log(m[k[i]] / m[k[i - 1]]);
+  return c;
+}
+/* r: birlikte hareket (-1..1), pay: hareketin yüzde kaçı endeksle açıklanıyor (r²), egim: endeks %1 oynayınca fon % kaç oynuyor */
+function bag(x, z, ay = 36) {
+  const k = Object.keys(x).filter(q => z[q] != null).slice(-ay), n = k.length; if (n < 12) return null;
+  const mp = k.reduce((s, q) => s + x[q], 0) / n, mr = k.reduce((s, q) => s + z[q], 0) / n; let c = 0, u = 0, w = 0;
+  for (const q of k) { c += (x[q] - mp) * (z[q] - mr); u += (x[q] - mp) ** 2; w += (z[q] - mr) ** 2; }
+  if (!u || !w) return null;
+  const r = c / Math.sqrt(u * w); return { r, pay: r > 0 ? r * r * 100 : 0, egim: c / w, ay: n };
+}
+const uyum = (gun, a, b) => bag(degisimler(gun, a), degisimler(gun, b))?.r ?? null;
+/* bugünkü dağılım geçmişte de aynı olsaydı; o ay verisi olmayan fon hesaba katılmaz */
+function portfoyBag(fv, l) {
+  const f = l.map(x => [x.deger, degisimler(fv.gun, fv.fon[x.k].fiyat)]), p = {};
+  for (const q of Object.keys(degisimler(fv.gun, fv.olcut.nasdaq))) {
+    let a = 0, t = 0; for (const [w, c] of f) if (c[q] != null) { a += w; t += w * (Math.exp(c[q]) - 1); }
+    if (a) p[q] = Math.log(1 + t / a);
+  }
+  return Object.fromEntries(['nasdaq', 'sp500'].map(e => [e, bag(p, degisimler(fv.gun, fv.olcut[e]))]));
 }
 function portfoy(fv, benim) {
   const { gun } = fv, l = [], eksik = [];
@@ -97,9 +113,10 @@ function portfoy(fv, benim) {
   l.sort((a, b) => b.deger - a.deger);
   const toplam = l.reduce((s, x) => s + x.deger, 0), olcut = Object.fromEntries(Object.entries(DONEM).map(([a, n]) => [a, { nasdaq: getiri(gun, fv.olcut.nasdaq, n), para: fv.fon[fv.para] ? getiri(gun, fv.fon[fv.para].fiyat, n) : null }]));
   for (const x of l) x.ikiz = l.filter(o => o.k !== x.k).map(o => [o.k, uyum(gun, fv.fon[x.k].fiyat, fv.fon[o.k].fiyat)]).filter(o => o[1] >= .85).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return { l, eksik, toplam, olcut, kar: l.reduce((s, x) => s + x.kar, 0), gunlukTl: l.reduce((s, x) => s + x.gunlukTl, 0) };
+  for (const x of l) x.bag = Object.fromEntries(['nasdaq', 'sp500'].map(e => [e, bag(degisimler(gun, fv.fon[x.k].fiyat), degisimler(gun, fv.olcut[e]))]));
+  return { l, eksik, bag: l.length ? portfoyBag(fv, l) : {}, toplam, olcut, kar: l.reduce((s, x) => s + x.kar, 0), gunlukTl: l.reduce((s, x) => s + x.gunlukTl, 0) };
 }
-if (typeof module !== 'undefined') module.exports = { aralik, rapor, hukum, degisim, sonGorus, fonOku, portfoy, getiri, uyum, basIndeks };
+if (typeof module !== 'undefined') module.exports = { aralik, rapor, hukum, degisim, sonGorus, fonOku, portfoy, getiri, uyum, bag, degisimler, basIndeks };
 
 /* ---------- ekran ---------- */
 if (typeof document !== 'undefined') (() => {
@@ -110,7 +127,7 @@ if (typeof document !== 'undefined') (() => {
   const gunYaz = (s, o = { day: 'numeric', month: 'long' }) => tarih(s).toLocaleDateString('tr-TR', o);
   const once = g => { const n = gunFarki(g, bugun()); return n <= 0 ? 'bugün' : n === 1 ? 'dün' : n < 14 ? `${n} gün önce` : gunYaz(g, { day: 'numeric', month: 'short' }); };
   const depo = { al: k => { try { return localStorage.getItem(k); } catch { return null; } }, yaz: (k, x) => { try { localStorage.setItem(k, x); return true; } catch { return false; } }, sil: k => { try { localStorage.removeItem(k); } catch {} } };
-  let veri = null, hata = '', yukleniyor = false, sekme = 'simdi', donem = 'hafta', gun = bugun(), ke = 'nasdaq', kv = 'kisa_vade', bellek = null, fv = null, fd = '3 yıl', secili = [];
+  let veri = null, hata = '', yukleniyor = false, sekme = 'simdi', donem = 'hafta', gun = bugun(), ke = 'nasdaq', kv = 'kisa_vade', bellek = null, fv = null, fd = '3 yıl', fe = 'nasdaq', secili = [];
   try { veri = JSON.parse(depo.al(VERI)); } catch {}
   try { fv = JSON.parse(depo.al(FONV)); } catch {}
   const benim = () => { try { return JSON.parse(depo.al(FONLARIM)) || {}; } catch { return {}; } };
@@ -162,11 +179,11 @@ if (typeof document !== 'undefined') (() => {
   const olcek = `<div class="olcek" aria-hidden="true">${Object.values(VADE_SURE).map(x => `<span>${x}</span>`).join('')}</div>`;
 
   function simdi() {
-    const v = veri.videolar, son = v.slice(-8).reverse(), s = veri.sayi, bek = s.yeni || 0;
+    const b = benim(), pb = fv && Object.keys(b).length ? portfoy(fv, b).bag : {}, v = veri.videolar, son = v.slice(-8).reverse(), s = veri.sayi, bek = s.yeni || 0;
     return ust('Tunç Şatıroğlu ne diyor?', `<small>Son kontrol ${new Date(veri.guncel).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</small>`) + SIRA.map(k => {
       const [g, f] = veri.fiyat[veri.endeksler[k][1]], n = f.length;
       return `<section class="endeks"><div class="bas"><h2 style="margin:0">${kac(veri.endeksler[k][0])}</h2>${n > 1 ? `<span class="fiyat">${sayi(f[n - 1], 0)} <b>${yuzde((f[n - 1] / f[n - 2] - 1) * 100)}</b><br><small>${gunYaz(g[n - 1], { day: 'numeric', month: 'short' })} kapanışı</small></span>` : ''}</div>
-      ${serit(k, Object.fromEntries(Object.keys(VADE).map(a => [a, sonGorus(v, k, a)])), true)}${olcek}</section>`;
+      ${serit(k, Object.fromEntries(Object.keys(VADE).map(a => [a, sonGorus(v, k, a)])), true)}${olcek}${pb[k] ? `<button class="ilgim" data-fe="${k}" data-ilgi="1"><span>Portföyünü <b>%${sayi(pb[k].pay, 0)}</b> ilgilendiriyor</span><span>Fon fon gör ›</span></button>` : ''}</section>`;
     }).join('') + `<h2>Son videolar</h2>${son.length ? liste(son) : '<p>Henüz analiz edilmiş video yok. Bulut gün içinde bakmaya devam ediyor.</p>'}
     ${bek ? `<p class="soluk">${bek} eski video sırada, her turda birkaçı ekleniyor.</p>` : ''}<p class="soluk">Videoların yapay zekâ özeti. Yatırım tavsiyesi değildir; önemli bir karardan önce ilgili dakikayı kendin dinle.</p>`;
   }
@@ -229,11 +246,21 @@ if (typeof document !== 'undefined') (() => {
     if (hisse && d.length) n.push(geri.length === d.length ? `Ölçülebilen her dönemde (${d.join(', ')}) düz Nasdaq’ın <b>gerisinde</b>.` : on.length === d.length ? `Ölçülebilen her dönemde (${d.join(', ')}) düz Nasdaq’ın <b>önünde</b>.` : `Nasdaq’ı ${on.join(' ve ')} için geçmiş, ${geri.join(' ve ')} için geçememiş.`);
     if (x.grup === 3) n.push('Altın ve gümüşün işi farklı: Nasdaq’ı geçmek için değil, onunla aynı anda düşmesin diye tutulur.');
     if (x.grup === 2) n.push('Para piyasası fonu faiz getirir, borsa düşünce düşmez. Büyüme değil, bekleme yeri.');
-    if (x.uyum != null && hisse) n.push(x.uyum >= .75 ? `Nasdaq’la çok benzer hareket ediyor (uyum ${sayi(x.uyum)}).` : x.uyum >= .5 ? `Nasdaq’la kısmen benzer hareket ediyor (uyum ${sayi(x.uyum)}).` : `Nasdaq’tan ayrı hareket ediyor (uyum ${sayi(x.uyum)}), yani dağılıma katkısı var.`);
+    if (x.bag.nasdaq && x.bag.sp500) n.push(`Nasdaq yorumu bu fonu <b>%${sayi(x.bag.nasdaq.pay, 0)}</b>, S&P 500 yorumu <b>%${sayi(x.bag.sp500.pay, 0)}</b> ilgilendiriyor. ${hisse && x.bag.nasdaq.pay >= 30 ? `Geçmişe göre ${oynar(x.bag.nasdaq, 'Nasdaq')}.` : 'Tunç’un endeks yorumuna bakıp bu fon için karar verme.'}`);
     if (x.ikiz.length) n.push(`${x.ikiz.map(o => o[0]).join(', ')} ile neredeyse birlikte inip çıkıyor. İkisini de tutmak riski pek dağıtmaz.`);
     if (x.zirveden < -10) n.push(`Son 5 yıldaki zirvesinden %${sayi(-x.zirveden, 0)} aşağıda.`);
     if (hisse && x.uyum >= .75 && veri) { const g = sonGorus(veri.videolar, 'nasdaq', 'uzun_vade'); n.push(g ? `Tunç uzun vadede Nasdaq için ${etiket(g.yon)} diyor (${once(g.gun)}). Bu fon için değil, endeks için.` : 'Tunç’un Nasdaq için kayıtlı uzun vade görüşü henüz yok.'); }
     return n;
+  }
+  const ilgi = p => p >= 60 ? 'çok' : p >= 30 ? 'orta' : 'az';
+  const oynar = (b, ad) => `${ad} %10 düşse ${b.egim >= 0 ? `yaklaşık %${sayi(b.egim * 10, 0)} düşer` : `yaklaşık %${sayi(-b.egim * 10, 0)} yükselir`}`;
+  function ilgiCiz(p) {
+    const ad = kac(veri.endeksler[fe][0]), b = p.bag[fe], l = p.l.filter(x => x.bag[fe]).sort((a, z) => z.bag[fe].pay - a.bag[fe].pay), yok = p.l.filter(x => !x.bag[fe]);
+    return `<h2 id="ilgi">Tunç’un yorumu seni ne kadar ilgilendiriyor?</h2><div class="sec">${SIRA.map(e => `<button data-fe="${e}" aria-pressed="${fe === e}">${kac(veri.endeksler[e][0])}</button>`).join('')}</div>
+    <div class="satir" style="margin:14px 0 6px">${Object.entries(VADE).map(([v, y]) => { const g = sonGorus(veri.videolar, fe, v); return `<span><small>${y}</small> ${g ? etiket(g.yon) : '<small>görüş yok</small>'}</span>`; }).join('')}</div>
+    ${b ? `<p>Yorumu portföyünü <b>%${sayi(b.pay, 0)}</b> ilgilendiriyor. Geçmişe göre ${ad} %10 düşse portföyün ${b.egim >= 0 ? `yaklaşık <b>%${sayi(b.egim * 10, 0)}</b> düşer` : 'düşmez'}.</p>` : ''}
+    <div class="ilgi">${l.map(x => `<b>${x.k}</b><span class="cubuk"><i style="width:${Math.max(1, x.bag[fe].pay)}%"></i></span><b>%${sayi(x.bag[fe].pay, 0)}</b><small>${ilgi(x.bag[fe].pay)}</small>`).join('')}</div>${yok.length ? `<p class="soluk">${yok.map(x => x.k).join(', ')}: ölçmek için yeterli geçmiş yok.</p>` : ''}
+    <small>Yüzde, fonun iniş çıkışının ne kadarının endeksle birlikte olduğunu gösterir. %100’e yakınsa yorum doğrudan o fonu ilgilendirir, %0’a yakınsa ilgisi yok. Son 3 yılın aylık TL değişimlerinden hesaplanır, zamanla değişebilir. Nasdaq ve S&P 500 birbirine benzediği için iki yüzde toplanmaz.</small>`;
   }
   function fonCiz() {
     if (!fv) return ust('Fonlarım') + '<p>Fon fiyatları henüz gelmedi. Bulutun ilk kaydından sonra burada görünecek.</p>';
@@ -246,6 +273,7 @@ if (typeof document !== 'undefined') (() => {
     return ust('Fonlarım', `<small>${gunYaz(fv.gun.at(-1))} fiyatlarıyla</small>`) + `<p class="toplam">${tl(p.toplam)}</p><p style="margin:0">Toplam <b>${isaretli(p.kar)}</b>${mal > 0 ? ` (${yuzde(p.kar / mal * 100)})` : ''}, son gün <b>${isaretli(p.gunlukTl)}</b></p>
     ${p.eksik.length ? `<p class="uyari">${kac(p.eksik.join(', '))} için fiyat yok, toplama katılmadı.</p>` : ''}
     <div class="dagilim" aria-hidden="true">${gr.map((x, i) => x ? `<i style="flex:${x};background:${GR[i]}"></i>` : '').join('')}</div><div class="anahtar">${gr.map((x, i) => x ? `<i style="background:${GR[i]}"></i><span>${GRUP_AD[i]}</span><span>${tl(x)}</span><span>%${sayi(x / p.toplam * 100, 0)}</span>` : '').join('')}</div>
+    ${ilgiCiz(p)}
     <h2>Karşılaştır</h2><div class="sec">${Object.keys(DONEM).map(a => `<button data-fd="${a}" aria-pressed="${fd === a}">${a}</button>`).join('')}</div>
     <div class="cip" role="group" aria-label="Grafikteki fonlar, en fazla 3">${p.l.map(x => `<button data-fs="${x.k}" aria-pressed="${secili.includes(x.k)}">${x.k}</button>`).join('')}</div>
     <div class="lej" id="flej"></div><div class="grafik" id="g3"></div><small>Dönem başında 100 TL koysan. En fazla 3 fon seç. Nasdaq, temettü dahil ve TL olarak; fon masrafı ve vergi içermez.</small>
@@ -296,6 +324,7 @@ if (typeof document !== 'undefined') (() => {
       v.open = true; v.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
     }
     else if (d.fd) { fd = d.fd; ciz(false); }
+    else if (d.fe) { fe = d.fe; if (d.ilgi) { sekme = 'fon'; ciz(); $('#ilgi')?.scrollIntoView(); } else ciz(false); }
     else if (d.fs) { secili = secili.includes(d.fs) ? secili.filter(x => x !== d.fs) : [...secili, d.fs].slice(-3); if (!secili.length) secili = [d.fs]; ciz(false); }
     else if (b.id === 'fkaydet') {
       const { fonlar, hatali } = fonOku($('#ft').value);
