@@ -17,10 +17,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Takibi baslat
+        id: takip
         env:
           ANAHTAR: ${{ secrets.ZAMANLAYICI }}
         run: |
-          if [ -z "$ANAHTAR" ]; then echo "::error::ZAMANLAYICI anahtari yok"; exit 1; fi
+          if [ -z "$ANAHTAR" ]; then
+            echo "::notice::ZAMANLAYICI anahtari henuz eklenmemis. Eklenince Nobet kontrol zinciri baslatir."
+            echo "dur=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           saat=$(TZ=Europe/Istanbul date +%-H)
           if [ "$saat" -ge 1 ] && [ "$saat" -lt 8 ]; then echo "Gece, atlandi"; exit 0; fi
           for i in 1 2 3 4 5; do
@@ -38,6 +43,7 @@ jobs:
           echo "::warning::GitHub cevap vermedi, siradaki nobette yeniden denenecek"
 
       - name: Siradaki nobeti kur
+        if: steps.takip.outputs.dur != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
